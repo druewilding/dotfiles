@@ -1,7 +1,7 @@
 [init]
 	defaultBranch = main
 [user]
-	name = aimee rivers
-	email = aimee@aimeerivers.com
+	name = Drue Wilding
+	email = drue@hedia.com
 [alias]
 	hist = log --oneline --graph --decorate --all
