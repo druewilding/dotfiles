@@ -5,6 +5,8 @@ brew "go"
 brew "node@20"
 brew "postgresql@16"
 brew "redis"
+brew "rg"
+brew "scalingo"
 
 cask "1password-cli"
 cask "charles"
