@@ -1,5 +1,6 @@
 tap "homebrew/bundle"
 
+brew "d2"
 brew "gh"
 brew "go"
 brew "node@20"
