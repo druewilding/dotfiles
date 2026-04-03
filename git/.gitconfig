@@ -2,6 +2,6 @@
 	defaultBranch = main
 [user]
 	name = Drue Wilding
-	email = drue@hedia.com
+	email = drue@wilding.dk
 [alias]
 	hist = log --oneline --graph --decorate --all
