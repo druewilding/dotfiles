@@ -1,5 +1,3 @@
-tap "homebrew/bundle"
-
 brew "autoconf"
 brew "automake"
 brew "coreutils"
