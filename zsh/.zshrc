@@ -122,5 +122,5 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools
 export ANDROID_SDK_ROOT=$ANDROID_HOME
 export PATH=$PATH:$ANDROID_SDK_ROOT
 
-. "$HOME/.local/bin/env"
+[ -s "$HOME/.local/bin/env" ] && \. "$HOME/.local/bin/env"
 [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completion
