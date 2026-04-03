@@ -102,8 +102,8 @@ source $HOME/.aliases
 # Load functions
 source $HOME/.functions
 
-# Add RVM to PATH for scripting. Make sure this is the last PATH variable change.
-export PATH="$PATH:$HOME/.rvm/bin"
+# Ruby Version Manager
+[ -d "$HOME/.rvm/bin" ] && export PATH="$PATH:$HOME/.rvm/bin"
 
 # Node Version Manager
 export NVM_DIR="$HOME/.nvm"
