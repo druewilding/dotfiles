@@ -1,1 +1,4 @@
 Brewfile*.lock.json
+
+# Secrets and one-off settings for one computer
+.zshrc.local
