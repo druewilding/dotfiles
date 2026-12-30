@@ -52,5 +52,6 @@
     },
     "js/ts.updateImportsOnFileMove.enabled": "always",
     "containers.containerClient": "com.microsoft.visualstudio.containers.docker",
-    "containers.orchestratorClient": "com.microsoft.visualstudio.orchestrators.dockercompose"
+    "containers.orchestratorClient": "com.microsoft.visualstudio.orchestrators.dockercompose",
+    "terminal.integrated.enableMultiLinePasteWarning": "never"
 }
