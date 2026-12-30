@@ -41,8 +41,16 @@
     "claudeCode.hideOnboarding": true,
     "database-client.autoSync": true,
     "[sql]": {
-        "editor.defaultFormatter": "cweijan.vscode-postgresql-client2"
+        "editor.defaultFormatter": "adpyke.vscode-sql-formatter"
     },
     "github.copilot.selectedCompletionModel": "gpt-4o-copilot",
-    "docker.extension.enableComposeLanguageServer": false
+    "docker.extension.enableComposeLanguageServer": false,
+    "terminal.integrated.initialHint": false,
+    "chat.tools.terminal.autoApprove": {
+        "npx prettier": true,
+        "npx tsc": true
+    },
+    "js/ts.updateImportsOnFileMove.enabled": "always",
+    "containers.containerClient": "com.microsoft.visualstudio.containers.docker",
+    "containers.orchestratorClient": "com.microsoft.visualstudio.orchestrators.dockercompose"
 }

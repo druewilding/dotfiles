@@ -114,3 +114,6 @@ else
   echo "  echo home > ~/.dotfiles-profile"
   echo "  echo work > ~/.dotfiles-profile"
 fi
+
+# Secrets and one-off settings for this computer only, never committed
+[ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"

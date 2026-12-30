@@ -91,6 +91,8 @@ Each computer has a profile, saved in `~/.dotfiles-profile` as `home` or `work`:
 
 `zsh/.zshrc` is shared, and loads [profiles/home.zsh](./profiles/home.zsh) or [profiles/work.zsh](./profiles/work.zsh) on top.
 
+This repo is public, so passwords, keys and tokens go in `~/.zshrc.local`, which is loaded last and never committed.
+
 ###  Git
 
 Be sure to update the user name and email values in the global [.gitconfig](./git/.gitconfig)
