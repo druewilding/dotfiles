@@ -21,5 +21,21 @@
     "typescript.preferences.quoteStyle": "double",
     "github.copilot.editor.enableAutoCompletions": true,
     "explorer.confirmDelete": false,
-    "workbench.colorTheme": "Dark Horizon"
+    "workbench.colorTheme": "Dark Horizon",
+    "github.copilot.nextEditSuggestions.enabled": true,
+    "chat.viewSessions.orientation": "stacked",
+    "cucumber.parameterTypes": [
+
+    ],
+    "workbench.browser.openLocalhostLinks": false,
+    "yaml.disableSchemaDetection": [
+        "**/.github/workflows/*.yml",
+        "**/.github/workflows/*.yaml",
+        "**/.gitea/workflows/*.yml",
+        "**/.gitea/workflows/*.yaml",
+        "**/.forgejo/workflows/*.yml",
+        "**/.forgejo/workflows/*.yaml"
+    ],
+    "claudeCode.preferredLocation": "panel",
+    "claudeCode.hideOnboarding": true
 }

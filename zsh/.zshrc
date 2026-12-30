@@ -102,15 +102,23 @@ source $HOME/.aliases
 # Load functions
 source $HOME/.functions
 
+# fnm: switches Node version automatically in folders with .nvmrc or .node-version
+eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
+
 # Add RVM to PATH for scripting. Make sure this is the last PATH variable change.
 export PATH="$PATH:$HOME/.rvm/bin"
-
-# Node Version Manager
-export NVM_DIR="$HOME/.nvm"
-[ -s "/opt/homebrew/opt/nvm/nvm.sh" ] && \. "/opt/homebrew/opt/nvm/nvm.sh"  # This loads nvm
-[ -s "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm" ] && \. "/opt/homebrew/opt/nvm/etc/bash_completion.d/nvm"  # This loads nvm bash_completion
 
 export JAVA_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 
 export HEDIA_MODULES_DIR=$HOME/hedia/modules
+export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
+export DOTNET_ROOT="/opt/homebrew/opt/dotnet/libexec"
+
+export OLLAMA_MODELS=/Volumes/Ester/ollama/models
+
+# Added by LM Studio CLI (lms)
+export PATH="$PATH:/Users/aimeerivers/.lmstudio/bin"
+# End of LM Studio CLI section
+
+export PATH="$HOME/.local/bin:$PATH"

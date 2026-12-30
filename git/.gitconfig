@@ -1,7 +1,9 @@
 [init]
 	defaultBranch = main
 [user]
-	name = aimee rivers
-	email = aimee@aimeerivers.com
+	name = Drue Wilding
+	email = drue@wilding.dk
 [alias]
 	hist = log --oneline --graph --decorate --all
+[push]
+	autoSetupRemote = true
