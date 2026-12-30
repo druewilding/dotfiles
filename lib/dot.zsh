@@ -7,6 +7,8 @@ dot() {
   case $1 in
     reload)
       # A fresh shell also forgets aliases and functions you've removed
+      print -P "%F{magenta}💜 Reloading zsh...%f"
+      export DOT_RELOADING=1
       if [[ -o login ]]; then exec zsh -l; else exec zsh; fi
       ;;
     edit) cd "$HOME/.dotfiles" && command dot edit ;;
@@ -62,3 +64,9 @@ _dotfiles_reminder() {
   fi
 }
 [[ -o interactive && -t 1 ]] && _dotfiles_reminder
+
+# This is the last thing .zshrc loads, so getting here means it all loaded
+if [[ -n $DOT_RELOADING ]]; then
+  unset DOT_RELOADING
+  print -P "%F{green}✓%f Your settings are up to date"
+fi

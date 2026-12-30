@@ -198,10 +198,13 @@ test_reminder_notices_the_other_computer() {
 }
 
 test_reload_and_edit_change_this_terminal() {
-  stub zsh 'echo "new shell $*"'
+  stub zsh 'echo "new shell $*"; exec /bin/zsh -fc "source \"\$HOME/.dotfiles/lib/dot.zsh\"; echo left=\$DOT_RELOADING."'
   stub code 'echo "code $*"'
   OUT=$(/bin/zsh -fc 'source "$HOME/.dotfiles/lib/dot.zsh"; dot reload; echo "old shell"' 2>&1)
+  has "Reloading zsh"
   has "new shell"
+  has "Your settings are up to date"
+  has "left=."
   hasnt "old shell"
   OUT=$(/bin/zsh -fc 'cd /; source "$HOME/.dotfiles/lib/dot.zsh"; dot edit; pwd; dot profile' 2>&1)
   has "code $HOME/.dotfiles"
