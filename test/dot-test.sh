@@ -169,8 +169,10 @@ test_doctor_finds_problems() {
   rm "$HOME/.zshrc" && touch "$HOME/.zshrc.local"
   chmod 644 "$HOME/.zshrc.local"
   stub ssh 'exit 255'
+  stub brew '[ "$1" = leaves ] && printf "nodeenv\nnode@20\n"; exit 0'
   dot doctor && fail "should have found problems"
-  has "3 things to fix"
+  has "4 things to fix"
+  has "brew uninstall node@20"
 }
 
 test_reminder_shows_once_a_day() {

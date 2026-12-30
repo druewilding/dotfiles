@@ -479,6 +479,7 @@ cmd_doctor() {
   (github_ssh_works && touch "$tmp/github") &
   (repo fetch --quiet origin && touch "$tmp/fetch") &
   if command -v brew >/dev/null; then
+    (brew leaves | grep -E '^node(@[0-9]+)?$' >"$tmp/node") &
     (HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --no-upgrade --verbose --file="$DOTFILES/Brewfile" >"$tmp/apps" 2>&1 && touch "$tmp/apps-ok") &
     if profile=$(current_profile); then
       (HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --no-upgrade --verbose --file="$DOTFILES/Brewfile.$profile" >"$tmp/profile" 2>&1 && touch "$tmp/profile-ok") &
@@ -534,6 +535,10 @@ cmd_doctor() {
       problem "Some Homebrew apps are missing" "dot install"
       cat "$tmp/apps" "$tmp/profile" 2>/dev/null | sed -n 's/^→ \(.*\) needs to be installed.*/    \1/p'
     fi
+  fi
+  # Leaves are what no other app needs, so these are safe to remove
+  if [ -s "$tmp/node" ]; then
+    problem "Homebrew has its own Node as well as fnm's" "reinstall any tools you need from $(brew --prefix)/lib/node_modules with npm install -g, then: brew uninstall $(paste -sd' ' - <"$tmp/node")"
   fi
   if [ -e "$tmp/github" ]; then ok "GitHub login"; else problem "Can't log in to GitHub over SSH" "gh auth login --git-protocol ssh --web"; fi
 

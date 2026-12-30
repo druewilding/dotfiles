@@ -1,6 +1,5 @@
 brew "d2"
 brew "go"
-brew "node@20"
 brew "postgresql@16"
 brew "redis"
 brew "ripgrep"
