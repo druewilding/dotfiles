@@ -52,17 +52,38 @@ install_oh_my_zsh() {
   fi
 }
 
-install_oh_my_zsh_plugins() {
+# Oh My Zsh now ships zsh-autosuggestions and zsh-syntax-highlighting itself.
+# This script used to clone them (and zsh-completions) into Oh My Zsh's own
+# plugins folder, which blocks its updates, so move any old clones out.
+move_old_oh_my_zsh_plugins() {
+  backup=$HOME/.oh-my-zsh-old-plugins
+
   for plugin in zsh-syntax-highlighting zsh-completions zsh-autosuggestions; do
-    echo ${plugin}
-    if [ ! -d $HOME/.oh-my-zsh/plugins/${plugin} ]; then
-      git clone git@github.com:zsh-users/${plugin}.git $HOME/.oh-my-zsh/plugins/${plugin}
-    else
-      cd $HOME/.oh-my-zsh/plugins/${plugin}
-      git pull
-      cd -
+    old=$HOME/.oh-my-zsh/plugins/${plugin}
+    if [ -d "$old/.git" ]; then
+      if [ -e "$backup/${plugin}" ]; then
+        echo "Can't move $old: $backup/${plugin} already exists"
+        return 1
+      fi
+      mkdir -p "$backup" && mv "$old" "$backup/${plugin}" || return 1
+      echo "Moved old ${plugin} to $backup"
     fi
   done
+}
+
+install_oh_my_zsh_plugins() {
+  move_old_oh_my_zsh_plugins || return 1
+
+  # Bring in the plugins that Oh My Zsh ships
+  ZSH="$HOME/.oh-my-zsh" zsh -f "$HOME/.oh-my-zsh/tools/upgrade.sh" || return 1
+
+  # Anything Oh My Zsh doesn't ship belongs in custom/, which its updates ignore
+  completions=$HOME/.oh-my-zsh/custom/plugins/zsh-completions
+  if [ -d "$completions" ]; then
+    git -C "$completions" pull --ff-only
+  else
+    git clone https://github.com/zsh-users/zsh-completions.git "$completions"
+  fi
 }
 
 printf "\n🛠 Install Xcode Command Line Tools\n"
