@@ -6,8 +6,14 @@ brew "ripgrep"
 brew "scalingo"
 
 cask "1password-cli"
+cask "android-studio"
 cask "charles"
 cask "elgato-stream-deck"
 cask "postman"
 cask "slack"
 cask "tableplus"
+# Java for Android, used by profiles/work.zsh
+cask "zulu@17"
+
+# Used by visual-studio-code/settings.json
+vscode "ms-azuretools.vscode-containers"
