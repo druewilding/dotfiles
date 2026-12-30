@@ -4,6 +4,8 @@ brew "postgresql@16"
 brew "redis"
 brew "ripgrep"
 brew "scalingo"
+brew "fastlane"
+brew "postgresql@17"
 
 cask "1password-cli"
 cask "android-studio"
