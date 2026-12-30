@@ -102,23 +102,15 @@ source $HOME/.aliases
 # Load functions
 source $HOME/.functions
 
-# fnm: switches Node version automatically in folders with .nvmrc or .node-version
-eval "$(fnm env --use-on-cd --version-file-strategy=recursive --shell zsh)"
+# Ruby Version Manager
+[ -d "$HOME/.rvm/bin" ] && export PATH="$PATH:$HOME/.rvm/bin"
 
-# Add RVM to PATH for scripting. Make sure this is the last PATH variable change.
-export PATH="$PATH:$HOME/.rvm/bin"
-
-export JAVA_HOME="/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home"
-export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
-
-export HEDIA_MODULES_DIR=$HOME/hedia/modules
-export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"
-export DOTNET_ROOT="/opt/homebrew/opt/dotnet/libexec"
-
-export OLLAMA_MODELS=/Volumes/Ester/ollama/models
-
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:/Users/aimeerivers/.lmstudio/bin"
-# End of LM Studio CLI section
-
-export PATH="$HOME/.local/bin:$PATH"
+# Load the settings for this computer: profiles/home.zsh or profiles/work.zsh
+DOTFILES_PROFILE=$(cat "$HOME/.dotfiles-profile" 2>/dev/null)
+if [ -n "$DOTFILES_PROFILE" ] && [ -f "$HOME/.dotfiles/profiles/$DOTFILES_PROFILE.zsh" ]; then
+  source "$HOME/.dotfiles/profiles/$DOTFILES_PROFILE.zsh"
+else
+  echo "dotfiles: is this computer home or work? Run one of these, then reloadzsh:"
+  echo "  echo home > ~/.dotfiles-profile"
+  echo "  echo work > ~/.dotfiles-profile"
+fi

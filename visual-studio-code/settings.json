@@ -10,6 +10,9 @@
     "sonarlint.rules": {
         "typescript:S6544": {
             "level": "off"
+        },
+        "typescript:S1534": {
+            "level": "off"
         }
     },
     "window.zoomLevel": 1,
@@ -24,9 +27,7 @@
     "workbench.colorTheme": "Dark Horizon",
     "github.copilot.nextEditSuggestions.enabled": true,
     "chat.viewSessions.orientation": "stacked",
-    "cucumber.parameterTypes": [
-
-    ],
+    "cucumber.parameterTypes": [],
     "workbench.browser.openLocalhostLinks": false,
     "yaml.disableSchemaDetection": [
         "**/.github/workflows/*.yml",
@@ -37,5 +38,11 @@
         "**/.forgejo/workflows/*.yaml"
     ],
     "claudeCode.preferredLocation": "panel",
-    "claudeCode.hideOnboarding": true
+    "claudeCode.hideOnboarding": true,
+    "database-client.autoSync": true,
+    "[sql]": {
+        "editor.defaultFormatter": "cweijan.vscode-postgresql-client2"
+    },
+    "github.copilot.selectedCompletionModel": "gpt-4o-copilot",
+    "docker.extension.enableComposeLanguageServer": false
 }
