@@ -16,9 +16,6 @@ export PATH=$PATH:$ANDROID_HOME/platform-tools
 export ANDROID_SDK_ROOT=$ANDROID_HOME
 export PATH=$PATH:$ANDROID_SDK_ROOT
 
-# LM Studio CLI (lms)
-export PATH="$PATH:$HOME/.lmstudio/bin"
-
 export PATH="$HOME/.local/bin:$PATH"
 
 # hedia dev services

@@ -109,6 +109,16 @@ test_sync_keeps_your_work_when_both_changed_the_same_line() {
   [ -z "$(git status --porcelain)" ] || fail "left a mess"
 }
 
+test_nothing_opens_a_pager() {
+  other_computer README.md hello
+  # script pretends to be a terminal, because git only uses a pager in one
+  GIT_PAGER='echo opened >>"$LOG"; cat' script -q "$HOME/screen" bin/dot sync </dev/null >/dev/null 2>&1
+  OUT=$(cat "$HOME/screen")
+  has "Change from other"
+  has "In sync"
+  ! grep -q opened "$LOG" || fail "opened a pager"
+}
+
 test_sync_can_be_declined() {
   echo x >>README.md
   OUT=$(echo n | bin/dot sync 2>&1) && fail "should have stopped"

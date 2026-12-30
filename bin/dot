@@ -49,7 +49,8 @@ ask() {
 
 # ---------------------------------------------------------------- helpers
 
-repo() { git -C "$DOTFILES" "$@"; }
+# --no-pager prints straight to the terminal, with nothing to quit
+repo() { git --no-pager -C "$DOTFILES" "$@"; }
 
 load_brew() {
   command -v brew >/dev/null && return 0
@@ -406,7 +407,9 @@ commit_changes() {
     case "$REPLY" in
       y* | Y*) break ;;
       d* | D*)
-        repo diff HEAD
+        # Only a diff too long for the screen opens a pager
+        note "If it's long, use the arrow keys to scroll and q to come back."
+        GIT_PAGER='less -FRX' git -C "$DOTFILES" diff HEAD
         repo ls-files --others --exclude-standard | sed 's/^/  new file: /'
         ;;
       *) return 1 ;;
