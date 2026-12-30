@@ -21,13 +21,14 @@ Any settings files you already had are moved to `~/.dotfiles-backup`.
     dot doctor    Find problems and how to fix them
     dot apps      Add apps you've installed to a Brewfile
     dot edit      Open this repo in VS Code
+    dot reload    Use your changed zsh settings in this terminal
     dot install   Set up everything (safe to run again)
     dot link      Only link settings files and turn on the secrets check
     dot profile   See whether this is a home or work computer, or change it
 
 Once a day, a new terminal tells you if there's anything to commit, push or pull.
 
-After changing any zsh files, run `reloadzsh`.
+`reloadzsh` and `editdotfiles` still work too, as shortcuts for `dot reload` and `dot edit`.
 
 ## Home and work
 

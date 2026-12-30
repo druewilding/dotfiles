@@ -436,7 +436,7 @@ cmd_sync() {
     if ! repo diff --quiet "$before" HEAD -- 'Brewfile*' bin hooks; then
       note "The setup changed too. Run: dot install"
     fi
-    note "Run reloadzsh to use the new settings here."
+    note "Run dot reload to use the new settings here."
   fi
 
   if [ "$(repo rev-list --count origin/main..HEAD)" -gt 0 ]; then
@@ -628,6 +628,7 @@ ${BOLD}${PINK}dot${RESET} looks after your dotfiles
   ${BOLD}dot doctor${RESET}    Find problems and how to fix them
   ${BOLD}dot apps${RESET}      Add apps you've installed to a Brewfile
   ${BOLD}dot edit${RESET}      Open this repo in VS Code
+  ${BOLD}dot reload${RESET}    Use your changed zsh settings in this terminal
   ${BOLD}dot install${RESET}   Set up everything (safe to run again)
   ${BOLD}dot link${RESET}      Only link settings files and turn on the secrets check
   ${BOLD}dot profile${RESET}   See whether this is a home or work computer, or change it
@@ -641,6 +642,10 @@ case "$command" in
   sync | status | doctor | apps | install | link | profile) "cmd_$command" "$@" ;;
   check-secrets) cmd_check_secrets "$@" ;;
   edit) code "$DOTFILES" ;;
+  reload)
+    bad "dot reload only works in a zsh terminal with these dotfiles loaded. Open a new one"
+    exit 1
+    ;;
   help | -h | --help) cmd_help ;;
   *)
     bad "There's no 'dot $command'"

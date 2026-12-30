@@ -2,9 +2,21 @@
 
 path=("$HOME/.dotfiles/bin" ${path:#$HOME/.dotfiles/bin})
 
+# A script can't change the terminal it was run from, so these two live here
+dot() {
+  case $1 in
+    reload)
+      # A fresh shell also forgets aliases and functions you've removed
+      if [[ -o login ]]; then exec zsh -l; else exec zsh; fi
+      ;;
+    edit) cd "$HOME/.dotfiles" && command dot edit ;;
+    *) command dot "$@" ;;
+  esac
+}
+
 _dotfiles_dot() {
   if (( CURRENT == 2 )); then
-    compadd sync status doctor apps edit install link profile help
+    compadd sync status doctor apps edit reload install link profile help
   elif [[ $words[2] == profile ]]; then
     compadd home work
   fi

@@ -197,6 +197,19 @@ test_reminder_notices_the_other_computer() {
   has "1 to pull"
 }
 
+test_reload_and_edit_change_this_terminal() {
+  stub zsh 'echo "new shell $*"'
+  stub code 'echo "code $*"'
+  OUT=$(/bin/zsh -fc 'source "$HOME/.dotfiles/lib/dot.zsh"; dot reload; echo "old shell"' 2>&1)
+  has "new shell"
+  hasnt "old shell"
+  OUT=$(/bin/zsh -fc 'cd /; source "$HOME/.dotfiles/lib/dot.zsh"; dot edit; pwd; dot profile' 2>&1)
+  has "code $HOME/.dotfiles"
+  has "
+$HOME/.dotfiles
+home"
+}
+
 TESTS=$(declare -F | awk '$3 ~ /^test_/ { print $3 }')
 for t in $TESTS; do
   (setup "$t" >"$WORK/$t.out" 2>&1 && "$t" >>"$WORK/$t.out" 2>&1 && touch "$WORK/$t.ok") &
