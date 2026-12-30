@@ -1,105 +1,74 @@
 # dotfiles
 
-## Install
+My Mac setup, shared between home and work computers.
 
-Before you get started make sure you give full disk access permission to your terminal (for writing macos defaults). `System Preferences -> Privacy -> Full Disk Access`.
+## Set up a new computer
 
-(på dansk `Indstillinger -> Sikkerhedsindstillinger -> Fuld adgang til disk`)
+First give your terminal Full Disk Access, so it can write macOS settings: `System Settings -> Privacy & Security -> Full Disk Access` (på dansk `Systemindstillinger -> Anonymitet og sikkerhed -> Fuld adgang til disk`).
 
-To install:
+Then run:
 
-    curl -L https://raw.githubusercontent.com/druewilding/dotfiles/main/run.sh | sh
+    curl -fsSL https://raw.githubusercontent.com/druewilding/dotfiles/main/run.sh | sh
 
-This expands to [run.sh](./run.sh) which will fetch this repo and run the install script.
+It asks whether this is a home or work computer, installs everything, and helps you log in to GitHub. If a step fails, the rest still runs and you get a list of what to fix at the end. It's safe to run again with `dot install`.
 
-## Fix Github access
+Any settings files you already had are moved to `~/.dotfiles-backup`.
 
-Generate a public ssh key if you don't already have one
+## Every day
 
-    cd ~/.ssh
-    ssh-keygen -t rsa -b 4096 -C "mailaddress"
+    dot sync      Commit, pull and push your changes
+    dot status    See what's changed
+    dot doctor    Find problems and how to fix them
+    dot apps      Add apps you've installed to a Brewfile
+    dot edit      Open this repo in VS Code
+    dot install   Set up everything (safe to run again)
+    dot link      Only link settings files and turn on the secrets check
+    dot profile   See whether this is a home or work computer, or change it
 
-Copy the ssh public key to your clipboard
+Once a day, a new terminal tells you if there's anything to commit, push or pull.
 
-    pbcopy < ~/.ssh/id_rsa.pub
+After changing any zsh files, run `reloadzsh`.
 
-Enter it at https://github.com/settings/ssh/new
+## Home and work
 
-Test that it worked
+| | Every computer | Home | Work |
+| --- | --- | --- | --- |
+| Shell | [zsh/](./zsh) | [profiles/home.zsh](./profiles/home.zsh) | [profiles/work.zsh](./profiles/work.zsh) |
+| Apps | [Brewfile](./Brewfile) | [Brewfile.home](./Brewfile.home) | [Brewfile.work](./Brewfile.work) |
 
-    ssh -T git@github.com
+Two files are for one computer only, and are never committed:
 
-Now you should be able to run intstall again
+- `~/.zshrc.local` for passwords, keys and tokens. Keep it private with `chmod 600 ~/.zshrc.local`.
+- `~/.gitconfig.local` for different git settings, such as another email.
 
-    cd ~/.dotfiles
-    ./install.sh
+## Secrets
 
-## Post-install
+This repo is public, so every commit and push is checked for things that look like passwords or keys. If it stops something that isn't a secret, put `DOT_ALLOW_SECRETS=1` in front of the command.
 
-We had to install using HTTPS. If you want to change to SSH after authenticating with Github, use the following:
+The check can miss things, so still look at what you're committing.
 
-    git remote remove origin
-    git remote add origin git@github.com:druewilding/dotfiles.git
+## Themes
 
-## Synthwave Themes
+The zsh theme is [miloshadzic](https://github.com/ohmyzsh/ohmyzsh/blob/master/themes/miloshadzic.zsh-theme).
 
-### iTerm2
+### Synthwave
 
-Go to preferences -> profiles and import [iterm2/synthwave.json](./iterm2/synthwave.json)
+For iTerm2, go to preferences -> profiles and import [iterm2/synthwave.json](./iterm2/synthwave.json).
 
-### Visual Studio Code
+For Visual Studio Code:
 
-Install [SynthWave '84](https://marketplace.visualstudio.com/items?itemName=RobbOwen.synthwave-vscode)
+1. Install [SynthWave '84](https://marketplace.visualstudio.com/items?itemName=RobbOwen.synthwave-vscode), then `Cmd + Shift + P` and `Enable Neon Dreams`
+2. Install [Fix VSCode Checksums](https://marketplace.visualstudio.com/items?itemName=lehni.vscode-fix-checksums), then `Cmd + Shift + P` and `Fix Checksums: Apply`
 
-`Cmd + Shift + P` and `Enable Neon Dreams`
-
-Install [Fix VSCode Checksums](https://marketplace.visualstudio.com/items?itemName=lehni.vscode-fix-checksums)
-
-`Cmd + Shift + P` and `Fix Checksums: Apply`
-
-## Rainbow Themes
-
-### Visual Studio Code
+### Rainbow
 
     code --install-extension visual-studio-code/rainbow-color-theme-0.0.1.vsix
 
-## Make changes
+## Tests
 
-    editdotfiles
+    ./test/dot-test.sh
 
-This should put you in the right directory and open Visual Studio Code for you to be able to make changes.
-
-If you update the Brewfile
-
-    brew bundle
-
-If you update `zsh/.zshrc` or `zsh/.aliases`
-
-    reloadzsh
-
-If you want to reconfigure everything
-
-    ./install.sh
-    
-## Customisation
-
-### Home and work
-
-Each computer has a profile, saved in `~/.dotfiles-profile` as `home` or `work`:
-
-    echo home > ~/.dotfiles-profile
-
-`zsh/.zshrc` is shared, and loads [profiles/home.zsh](./profiles/home.zsh) or [profiles/work.zsh](./profiles/work.zsh) on top.
-
-This repo is public, so passwords, keys and tokens go in `~/.zshrc.local`, which is loaded last and never committed.
-
-###  Git
-
-Be sure to update the user name and email values in the global [.gitconfig](./git/.gitconfig)
-
-### zsh theme
-
-The zsh theme is [miloshadzic](https://github.com/ohmyzsh/ohmyzsh/blob/master/themes/miloshadzic.zsh-theme)
+They use throwaway home folders, so they don't touch your real setup.
 
 ## Inspiration
 

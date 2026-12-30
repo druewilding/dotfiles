@@ -1,0 +1,645 @@
+#!/bin/bash
+# Look after these dotfiles. Run "dot help" to see what it can do.
+# Works with the bash 3.2 that comes with macOS, so it can run on a new machine.
+
+DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+OMZ="$HOME/.oh-my-zsh"
+PROFILE_FILE="$HOME/.dotfiles-profile"
+STATE_DIR="$HOME/.local/state/dotfiles"
+NPM_PACKAGES="commitizen cz-conventional-changelog fixpack"
+VSCODE_USER="$HOME/Library/Application Support/Code/User"
+
+# file in this repo|where it's linked from
+LINKS="zsh/.zshrc|$HOME/.zshrc
+zsh/.zprofile|$HOME/.zprofile
+zsh/.aliases|$HOME/.aliases
+zsh/.functions|$HOME/.functions
+git/.gitconfig|$HOME/.gitconfig
+git/.gitignore|$HOME/.gitignore
+commitizen/.czrc|$HOME/.czrc
+fixpack/.fixpackrc|$HOME/.fixpackrc
+visual-studio-code/settings.json|$VSCODE_USER/settings.json"
+
+# ---------------------------------------------------------------- output
+
+if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
+  BOLD=$'\033[1m' DIM=$'\033[2m' RED=$'\033[31m' GREEN=$'\033[32m'
+  YELLOW=$'\033[33m' PINK=$'\033[35m' RESET=$'\033[0m'
+else
+  BOLD='' DIM='' RED='' GREEN='' YELLOW='' PINK='' RESET=''
+fi
+
+title() { printf '\n%s%s%s\n' "$BOLD$PINK" "$1" "$RESET"; }
+ok() { printf '  %s✓%s %s\n' "$GREEN" "$RESET" "$1"; }
+bad() { printf '  %s✗%s %s\n' "$RED" "$RESET" "$1"; }
+warn() { printf '  %s!%s %s\n' "$YELLOW" "$RESET" "$1"; }
+note() { printf '    %s%s%s\n' "$DIM" "$1" "$RESET"; }
+
+# ask "Question" "default": puts the answer in REPLY, fails if nobody can answer
+ask() {
+  printf '  %s ' "$1"
+  if ! IFS= read -r REPLY; then
+    REPLY=''
+    echo
+    return 1
+  fi
+  [ -n "$REPLY" ] || REPLY="$2"
+}
+
+# ---------------------------------------------------------------- helpers
+
+repo() { git -C "$DOTFILES" "$@"; }
+
+load_brew() {
+  command -v brew >/dev/null && return 0
+  local prefix
+  for prefix in /opt/homebrew /usr/local; do
+    if [ -x "$prefix/bin/brew" ]; then
+      eval "$("$prefix/bin/brew" shellenv)"
+      return 0
+    fi
+  done
+  return 1
+}
+
+load_node() {
+  load_brew
+  command -v fnm >/dev/null || return 1
+  eval "$(fnm env --shell bash)"
+  command -v npm >/dev/null
+}
+
+current_profile() {
+  local profile
+  profile=$(cat "$PROFILE_FILE" 2>/dev/null)
+  case "$profile" in home | work) echo "$profile" ;; *) return 1 ;; esac
+}
+
+github_ssh_works() {
+  # GitHub answers a good login with a greeting and exit code 1
+  ssh -T -o BatchMode=yes -o ConnectTimeout=5 "$@" git@github.com 2>&1 |
+    grep -q 'successfully authenticated'
+}
+
+plural() { if [ "$1" -eq 1 ]; then echo "$1 $2"; else echo "$1 $3"; fi; }
+
+# ---------------------------------------------------------------- secrets
+
+# Reads a diff, prints file:line for each added line that looks like a secret.
+# Never prints the line itself.
+find_secrets() {
+  local names='(secret|token|passw(or)?d|passphrase|credential|(api|access|private|auth)[_-]?key)'
+  local assigned="${names}[A-Za-z0-9_-]*[\"']?[[:space:]]*[=:][[:space:]]*[\"']?[A-Za-z0-9+/_.~-]{12,}"
+  local known='gh[pousr]_[A-Za-z0-9]{20}|github_pat_[A-Za-z0-9_]{20}|sk-[A-Za-z0-9_-]{20}|AKIA[A-Z0-9]{16}|xox[abprs]-|npm_[A-Za-z0-9]{30}|-----BEGIN [A-Z ]*PRIVATE KEY'
+  local login='://[^/ :@$]+:[^/ @$]+@'
+  awk '
+    /^diff --git / { header = 1; next }
+    header && /^\+\+\+ / { file = substr($0, 5); sub(/^b\//, "", file); sub(/\t$/, "", file); next }
+    /^@@ / { header = 0; split($3, at, ","); line = substr(at[1], 2) + 0; next }
+    !header && /^\+/ { print file ":" line ":" substr($0, 2); line++ }
+  ' | LC_ALL=C grep -aiE "^[^:]*:[0-9]+:.*($assigned|$known|$login)" | cut -d: -f1,2 | sort -u
+}
+
+DIFF_OPTIONS="-U0 --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/"
+
+# report_secrets "file:line ...": fails if there are any
+report_secrets() {
+  [ -z "$1" ] && return 0
+  [ -n "$DOT_ALLOW_SECRETS" ] && return 0
+  {
+    title "🔐 Stop! This looks like a password or key"
+    printf '%s\n' "$1" | while IFS= read -r place; do bad "$place"; done
+    note "This repo is public. Put secrets in ~/.zshrc.local instead, which is never committed."
+  } >&2
+  return 1
+}
+
+staged_secrets() {
+  # shellcheck disable=SC2086
+  repo diff --cached $DIFF_OPTIONS | find_secrets
+}
+
+# Everything reachable from a commit that isn't on GitHub yet
+unpushed_secrets() {
+  # shellcheck disable=SC2086
+  repo log -p --format= $DIFF_OPTIONS "$1" --not --remotes | find_secrets
+}
+
+cmd_check_secrets() {
+  local help="If it isn't a secret, repeat the command with DOT_ALLOW_SECRETS=1 in front."
+  if [ "$1" = "--push" ]; then
+    local sha rest found=''
+    while read -r _ sha rest; do
+      case "$sha" in '' | *[!0]*) ;; *) continue ;; esac # a deleted branch is all zeros
+      [ -n "$sha" ] && found="$found$(unpushed_secrets "$sha")"
+    done
+    report_secrets "$found" || { note "$help" >&2; return 1; }
+  else
+    report_secrets "$(staged_secrets)" || { note "$help" >&2; return 1; }
+  fi
+}
+
+# ---------------------------------------------------------------- install
+
+install_command_line_tools() {
+  xcode-select -p >/dev/null 2>&1 && return 0
+  xcode-select --install >/dev/null 2>&1
+  echo "  Click Install in the window that opens. Waiting for it to finish..."
+  local tries=0
+  until xcode-select -p >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    [ "$tries" -gt 360 ] && return 1 # half an hour
+    sleep 5
+  done
+}
+
+choose_profile() {
+  local profile
+  if profile=$(current_profile); then
+    ok "This is a $profile computer"
+    return 0
+  fi
+  while true; do
+    ask "Is this computer for home or work? (home/work)" || return 1
+    case "$REPLY" in
+      h | home) echo home >"$PROFILE_FILE" && return 0 ;;
+      w | work) echo work >"$PROFILE_FILE" && return 0 ;;
+    esac
+  done
+}
+
+link_files() {
+  local source target backup result=0
+  backup="$HOME/.dotfiles-backup/$(date +%Y-%m-%d-%H%M%S)"
+  while IFS='|' read -r source target; do
+    [ "$target" -ef "$DOTFILES/$source" ] && continue
+    mkdir -p "$(dirname "$target")"
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      mkdir -p "$backup" && mv "$target" "$backup/" || { result=1; continue; }
+      warn "Moved your old $(basename "$target") to $backup"
+    fi
+    ln -s "$DOTFILES/$source" "$target" && ok "Linked $(basename "$target")" || result=1
+  done <<<"$LINKS"
+  return $result
+}
+
+install_hooks() { repo config core.hooksPath hooks; }
+
+configure_iterm() {
+  defaults write com.googlecode.iterm2 PrefsCustomFolder -string "$DOTFILES/iterm2" &&
+    defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
+}
+
+install_brew() {
+  load_brew && return 0
+  /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+  load_brew
+}
+
+install_apps() {
+  load_brew || return 1
+  brew bundle --no-upgrade --file="$DOTFILES/Brewfile"
+}
+
+install_profile_apps() {
+  local profile
+  load_brew && profile=$(current_profile) || return 1
+  brew bundle --no-upgrade --file="$DOTFILES/Brewfile.$profile"
+}
+
+install_oh_my_zsh() {
+  [ -d "$OMZ" ] && return 0
+  # Without these the installer replaces .zshrc and opens a new shell, which
+  # stops this script halfway
+  local installer
+  installer=$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh) || return 1
+  KEEP_ZSHRC=yes RUNZSH=no CHSH=no sh -c "$installer" "" --unattended
+}
+
+install_oh_my_zsh_plugins() {
+  local plugin old backup="$HOME/.oh-my-zsh-old-plugins"
+  local completions="$OMZ/custom/plugins/zsh-completions"
+
+  # These used to be cloned into Oh My Zsh's own plugins folder, which blocks
+  # its updates now that it ships two of them itself
+  for plugin in zsh-syntax-highlighting zsh-completions zsh-autosuggestions; do
+    old="$OMZ/plugins/$plugin"
+    [ -d "$old/.git" ] || continue
+    if [ -e "$backup/$plugin" ]; then
+      bad "Can't move $old: $backup/$plugin already exists"
+      return 1
+    fi
+    mkdir -p "$backup" && mv "$old" "$backup/$plugin" || return 1
+    warn "Moved old $plugin to $backup"
+  done
+
+  ZSH="$OMZ" zsh -f "$OMZ/tools/upgrade.sh" || return 1
+  # Clear any earlier failure, the way "omz update" does
+  mkdir -p "$OMZ/cache" && echo "LAST_EPOCH=$(($(date +%s) / 86400))" >"$OMZ/cache/.zsh-update"
+
+  # Anything Oh My Zsh doesn't ship goes in custom/, which its updates ignore
+  if [ -d "$completions" ]; then
+    git -C "$completions" pull --quiet --ff-only
+  else
+    git clone --quiet https://github.com/zsh-users/zsh-completions.git "$completions"
+  fi
+}
+
+install_node() {
+  load_brew
+  command -v fnm >/dev/null || return 1
+  if ! fnm exec --using=default node --version >/dev/null 2>&1; then
+    fnm install --lts && fnm default lts-latest || return 1
+  fi
+  load_node || return 1
+  local package missing=''
+  for package in $NPM_PACKAGES; do
+    npm ls -g --depth=0 "$package" >/dev/null 2>&1 || missing="$missing $package"
+  done
+  [ -z "$missing" ] && return 0
+  # shellcheck disable=SC2086
+  npm install -g $missing
+}
+
+connect_github() {
+  if ! github_ssh_works -o StrictHostKeyChecking=accept-new; then
+    load_brew
+    command -v gh >/dev/null || return 1
+    echo "  GitHub will open in your browser. Say yes if it offers to make an SSH key."
+    ask "Log in to GitHub now? (Y/n)" y || return 1
+    case "$REPLY" in y* | Y*) ;; *) return 1 ;; esac
+    gh auth login --hostname github.com --git-protocol ssh --web || return 1
+    github_ssh_works || return 1
+  fi
+  # A new computer clones over https, which can't push
+  local url
+  url=$(repo remote get-url origin 2>/dev/null)
+  case "$url" in
+    https://github.com/*) repo remote set-url origin "git@github.com:${url#https://github.com/}" ;;
+  esac
+}
+
+FAILED=()
+# step "Title" function "How to fix it": carries on if it fails
+step() {
+  title "$1"
+  if "$2"; then
+    ok "Done"
+  else
+    bad "That didn't work, carrying on"
+    FAILED+=("$1|$3")
+  fi
+}
+
+finish() {
+  if [ ${#FAILED[@]} -eq 0 ]; then
+    title "✨ All done!"
+    note "Open a new terminal to use your new setup."
+    return 0
+  fi
+  title "Nearly there: $(plural ${#FAILED[@]} "step needs" "steps need") another look"
+  local failure
+  for failure in "${FAILED[@]}"; do
+    bad "${failure%%|*}"
+    note "${failure#*|}"
+  done
+  note "Then run this again. It's safe, and skips what's already done: $DOTFILES/bin/dot install"
+  return 1
+}
+
+cmd_install() {
+  title "💜 Setting up your computer"
+  note "If something fails, the rest still runs and you get a list at the end."
+  step "🏡 Home or work" choose_profile "Run: dot profile home (or work)"
+  step "🛠  Command line tools" install_command_line_tools "Run: xcode-select --install"
+  step "🔗 Link settings files" link_files "Check the messages above for the file it couldn't link"
+  step "🔐 Check commits for secrets" install_hooks "Run: git -C ~/.dotfiles config core.hooksPath hooks"
+  step "🖥  iTerm2 settings" configure_iterm "Give your terminal Full Disk Access in System Settings > Privacy & Security"
+  step "🍺 Homebrew" install_brew "Install it from https://brew.sh"
+  step "📦 Apps for every computer" install_apps "Look for the app that failed above. It may already be installed without Homebrew"
+  step "📦 Apps for this computer" install_profile_apps "Look for the app that failed above. It may already be installed without Homebrew"
+  step "😲 Oh My Zsh" install_oh_my_zsh "Check your internet connection"
+  step "😲 Oh My Zsh plugins" install_oh_my_zsh_plugins "Run: omz update"
+  step "🎹 Node" install_node "Run: fnm install --lts"
+  step "🐙 GitHub" connect_github "Run: gh auth login --git-protocol ssh --web"
+  finish
+}
+
+cmd_link() {
+  step "🔗 Link settings files" link_files "Check the messages above"
+  step "🔐 Check commits for secrets" install_hooks "Run: git -C ~/.dotfiles config core.hooksPath hooks"
+  [ ${#FAILED[@]} -eq 0 ]
+}
+
+# ---------------------------------------------------------------- sync
+
+sync_state() { # sets CHANGED, AHEAD, BEHIND
+  CHANGED=$(repo status --porcelain | wc -l | tr -d ' ')
+  AHEAD=$(repo rev-list --count origin/main..HEAD)
+  BEHIND=$(repo rev-list --count HEAD..origin/main)
+}
+
+show_state() {
+  [ "$CHANGED" -gt 0 ] && warn "$(plural "$CHANGED" "file" "files") not committed"
+  [ "$AHEAD" -gt 0 ] && warn "$(plural "$AHEAD" "commit" "commits") to push"
+  [ "$BEHIND" -gt 0 ] && warn "$(plural "$BEHIND" "commit" "commits") to pull"
+  [ $((CHANGED + AHEAD + BEHIND)) -eq 0 ] && ok "Everything is in sync"
+  return 0
+}
+
+suggest_message() {
+  local names count
+  names=$(repo status --porcelain | cut -c4- | tr -d '"' | sed 's/.* -> //; s#/$##; s#.*/##' | sort -u)
+  count=$(printf '%s\n' "$names" | wc -l)
+  if [ "$count" -le 3 ]; then
+    echo "chore: Update $(printf '%s\n' "$names" | paste -sd, - | sed 's/,/, /g')"
+  else
+    echo "chore: Update $(plural "$CHANGED" file files) from the $(current_profile || echo other) computer"
+  fi
+}
+
+commit_changes() {
+  title "Changes on this computer"
+  repo status --short
+  while true; do
+    ask "Commit all of these? (y)es, (d)iff, (n)o:" n || return 1
+    case "$REPLY" in
+      y* | Y*) break ;;
+      d* | D*)
+        repo diff HEAD
+        repo ls-files --others --exclude-standard | sed 's/^/  new file: /'
+        ;;
+      *) return 1 ;;
+    esac
+  done
+
+  repo add --all || return 1
+  if ! report_secrets "$(staged_secrets)"; then
+    ask "Type 'not a secret' if you're sure, or press Enter to stop:" ''
+    if [ "$REPLY" != "not a secret" ]; then
+      repo reset --quiet
+      note "Nothing was committed."
+      return 1
+    fi
+    export DOT_ALLOW_SECRETS=1
+  fi
+
+  local suggestion
+  suggestion=$(suggest_message)
+  note "Press Enter to use: $suggestion"
+  if ! ask "Commit message:" "$suggestion"; then
+    repo reset --quiet
+    return 1
+  fi
+  repo commit --quiet -m "$REPLY"
+}
+
+cmd_sync() {
+  local branch before
+  branch=$(repo symbolic-ref --short -q HEAD)
+  if [ "$branch" != main ]; then
+    bad "You're on '${branch:-no branch}', and sync only works on main"
+    note "Finish what you're doing there, then: git -C ~/.dotfiles switch main"
+    return 1
+  fi
+  if [ -n "$(repo ls-files --unmerged)" ] || [ -e "$DOTFILES/.git/MERGE_HEAD" ]; then
+    bad "There's an unfinished merge. Finish it first, then run dot sync again"
+    return 1
+  fi
+
+  title "💜 Syncing dotfiles"
+  if ! repo fetch --quiet origin; then
+    bad "Couldn't reach GitHub. Check your connection, or run: dot doctor"
+    return 1
+  fi
+  sync_state
+  show_state
+
+  if [ "$CHANGED" -gt 0 ]; then
+    commit_changes || { note "Stopped. Your changes are still here."; return 1; }
+  fi
+
+  if [ "$BEHIND" -gt 0 ]; then
+    title "Changes from your other computer"
+    repo log --format='  %s %C(dim)(%ar)%C(reset)' HEAD..origin/main
+    before=$(repo rev-parse HEAD)
+    if ! repo rebase --quiet origin/main >/dev/null 2>&1; then
+      local files
+      files=$(repo diff --name-only --diff-filter=U)
+      repo rebase --abort 2>/dev/null
+      bad "Both computers changed the same lines, so I've put things back as they were"
+      printf '%s\n' "$files" | while IFS= read -r file; do note "$file"; done
+      note "To sort it out by hand: cd ~/.dotfiles && git pull --rebase"
+      return 1
+    fi
+    ok "Pulled"
+    if ! repo diff --quiet "$before" HEAD -- 'Brewfile*' bin hooks; then
+      note "The setup changed too. Run: dot install"
+    fi
+    note "Run reloadzsh to use the new settings here."
+  fi
+
+  if [ "$(repo rev-list --count origin/main..HEAD)" -gt 0 ]; then
+    report_secrets "$(unpushed_secrets HEAD)" || {
+      note "It's in a commit that isn't on GitHub yet, so nothing was pushed."
+      return 1
+    }
+    if ! repo push --quiet origin main; then
+      bad "Couldn't push. Your changes are committed, so just run dot sync again"
+      return 1
+    fi
+    ok "Pushed"
+  fi
+  title "✨ In sync"
+}
+
+cmd_status() {
+  repo fetch --quiet origin || warn "Couldn't reach GitHub, so this may be out of date"
+  sync_state
+  show_state
+  repo status --short
+}
+
+# ---------------------------------------------------------------- doctor
+
+PROBLEMS=0
+problem() {
+  bad "$1"
+  note "Fix: $2"
+  PROBLEMS=$((PROBLEMS + 1))
+}
+
+cmd_doctor() {
+  local profile source target tmp missing
+  title "🩺 Checking your setup"
+  tmp=$(mktemp -d) || return 1
+  load_brew
+
+  # The slow checks run together while the quick ones print
+  (github_ssh_works && touch "$tmp/github") &
+  (repo fetch --quiet origin && touch "$tmp/fetch") &
+  if command -v brew >/dev/null; then
+    (HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --no-upgrade --verbose --file="$DOTFILES/Brewfile" >"$tmp/apps" 2>&1 && touch "$tmp/apps-ok") &
+    if profile=$(current_profile); then
+      (HOMEBREW_NO_AUTO_UPDATE=1 brew bundle check --no-upgrade --verbose --file="$DOTFILES/Brewfile.$profile" >"$tmp/profile" 2>&1 && touch "$tmp/profile-ok") &
+    fi
+  fi
+
+  if profile=$(current_profile); then ok "Profile: $profile"; else problem "No profile chosen" "dot profile home (or work)"; fi
+
+  missing=0
+  while IFS='|' read -r source target; do
+    if [ ! "$target" -ef "$DOTFILES/$source" ]; then
+      problem "$target isn't linked to this repo" "dot link"
+      missing=1
+    fi
+  done <<<"$LINKS"
+  [ $missing -eq 0 ] && ok "Settings files are linked"
+
+  if [ "$(repo config core.hooksPath)" = hooks ]; then ok "Commits are checked for secrets"; else problem "Commits aren't checked for secrets" "dot link"; fi
+
+  if [ -f "$HOME/.zshrc.local" ] && [ "$(stat -f %Lp "$HOME/.zshrc.local")" != 600 ]; then
+    problem "Other users on this computer can read ~/.zshrc.local" "chmod 600 ~/.zshrc.local"
+  fi
+
+  if xcode-select -p >/dev/null 2>&1; then ok "Command line tools"; else problem "No command line tools" "xcode-select --install"; fi
+
+  if [ ! -d "$OMZ" ]; then
+    problem "Oh My Zsh isn't installed" "dot install"
+  elif [ -n "$(git -C "$OMZ" status --porcelain -- plugins themes lib tools)" ]; then
+    problem "Extra files inside Oh My Zsh can block its updates" "dot install, or see: git -C ~/.oh-my-zsh status"
+  elif grep -q '^EXIT_STATUS=[1-9]' "$OMZ/cache/.zsh-update" 2>/dev/null; then
+    problem "The last Oh My Zsh update failed" "omz update"
+  else
+    ok "Oh My Zsh"
+  fi
+
+  if load_node; then
+    missing=''
+    for source in $NPM_PACKAGES; do
+      npm ls -g --depth=0 "$source" >/dev/null 2>&1 || missing="$missing $source"
+    done
+    if [ -z "$missing" ]; then ok "Node $(node --version)"; else problem "Missing npm packages:$missing" "npm install -g$missing"; fi
+  else
+    problem "Node isn't set up" "dot install"
+  fi
+
+  wait
+  if ! command -v brew >/dev/null; then
+    problem "Homebrew isn't installed" "dot install"
+  else
+    if [ -e "$tmp/apps-ok" ] && { [ -z "$profile" ] || [ -e "$tmp/profile-ok" ]; }; then
+      ok "Homebrew apps"
+    else
+      problem "Some Homebrew apps are missing" "dot install"
+      cat "$tmp/apps" "$tmp/profile" 2>/dev/null | sed -n 's/^→ \(.*\) needs to be installed.*/    \1/p'
+    fi
+  fi
+  if [ -e "$tmp/github" ]; then ok "GitHub login"; else problem "Can't log in to GitHub over SSH" "gh auth login --git-protocol ssh --web"; fi
+
+  if [ -e "$tmp/fetch" ]; then
+    sync_state
+    if [ $((CHANGED + AHEAD + BEHIND)) -eq 0 ]; then
+      ok "In sync with GitHub"
+    else
+      show_state
+      note "Run: dot sync"
+    fi
+  else
+    problem "Couldn't check for changes on GitHub" "check your connection, and: git -C ~/.dotfiles remote -v"
+  fi
+  rm -rf "$tmp"
+
+  if [ "$PROBLEMS" -eq 0 ]; then
+    title "✨ All healthy"
+  else
+    title "$(plural "$PROBLEMS" "thing" "things") to fix"
+    return 1
+  fi
+}
+
+# ---------------------------------------------------------------- apps
+
+# add_app Brewfile brew|cask name: puts it after the last one of its kind
+add_app() {
+  local tmp
+  tmp=$(mktemp) || return 1
+  awk -v kind="$2" -v new="$2 \"$3\"" '
+    { lines[NR] = $0; if ($1 == kind) last = NR }
+    END {
+      for (i = 1; i <= NR; i++) { print lines[i]; if (i == last) print new }
+      if (!last) { print ""; print new }
+    }' "$1" >"$tmp" && cat "$tmp" >"$1"
+  rm -f "$tmp"
+}
+
+cmd_apps() {
+  local ignored="$STATE_DIR/ignored-apps" installed listed app kind name count=0
+  load_brew || { bad "Homebrew isn't installed. Run: dot install"; return 1; }
+  mkdir -p "$STATE_DIR" && touch "$ignored"
+  title "📦 Apps on this computer that aren't in a Brewfile"
+  installed=$(
+    brew leaves --installed-on-request | sed 's/^/brew:/'
+    brew list --cask -1 | sed 's/^/cask:/'
+  )
+  listed=$(sed -nE 's/^(brew|cask) "([^"]+)".*/\1:\2/p' "$DOTFILES"/Brewfile*)
+  for app in $installed; do
+    printf '%s\n' "$listed" | grep -qxF "$app" && continue
+    grep -qxF "$app" "$ignored" && continue
+    kind=${app%%:*} name=${app#*:}
+    ask "$BOLD$name$RESET: (e)very computer, (h)ome, (w)ork, (n)ever ask again, Enter to skip, (q)uit:" '' || break
+    case "$REPLY" in
+      e*) add_app "$DOTFILES/Brewfile" "$kind" "$name" && count=$((count + 1)) ;;
+      h*) add_app "$DOTFILES/Brewfile.home" "$kind" "$name" && count=$((count + 1)) ;;
+      w*) add_app "$DOTFILES/Brewfile.work" "$kind" "$name" && count=$((count + 1)) ;;
+      n*) echo "$app" >>"$ignored" ;;
+      q*) break ;;
+    esac
+  done
+  if [ "$count" -gt 0 ]; then
+    ok "Added $(plural "$count" app apps). Run dot sync to save"
+  else
+    ok "No changes"
+  fi
+}
+
+# ---------------------------------------------------------------- the rest
+
+cmd_profile() {
+  case "$1" in
+    '') current_profile || { bad "Not chosen yet. Run: dot profile home (or work)"; return 1; } ;;
+    home | work) echo "$1" >"$PROFILE_FILE" && ok "This is now a $1 computer. Open a new terminal to use it" ;;
+    *) bad "The profile is home or work"; return 1 ;;
+  esac
+}
+
+cmd_help() {
+  cat <<HELP
+
+${BOLD}${PINK}dot${RESET} looks after your dotfiles
+
+  ${BOLD}dot sync${RESET}      Commit, pull and push your changes
+  ${BOLD}dot status${RESET}    See what's changed
+  ${BOLD}dot doctor${RESET}    Find problems and how to fix them
+  ${BOLD}dot apps${RESET}      Add apps you've installed to a Brewfile
+  ${BOLD}dot edit${RESET}      Open this repo in VS Code
+  ${BOLD}dot install${RESET}   Set up everything (safe to run again)
+  ${BOLD}dot link${RESET}      Only link settings files and turn on the secrets check
+  ${BOLD}dot profile${RESET}   See whether this is a home or work computer, or change it
+
+HELP
+}
+
+command="${1:-help}"
+[ $# -gt 0 ] && shift
+case "$command" in
+  sync | status | doctor | apps | install | link | profile) "cmd_$command" "$@" ;;
+  check-secrets) cmd_check_secrets "$@" ;;
+  edit) code "$DOTFILES" ;;
+  help | -h | --help) cmd_help ;;
+  *)
+    bad "There's no 'dot $command'"
+    cmd_help
+    exit 1
+    ;;
+esac

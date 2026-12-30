@@ -110,10 +110,11 @@ DOTFILES_PROFILE=$(cat "$HOME/.dotfiles-profile" 2>/dev/null)
 if [ -n "$DOTFILES_PROFILE" ] && [ -f "$HOME/.dotfiles/profiles/$DOTFILES_PROFILE.zsh" ]; then
   source "$HOME/.dotfiles/profiles/$DOTFILES_PROFILE.zsh"
 else
-  echo "dotfiles: is this computer home or work? Run one of these, then reloadzsh:"
-  echo "  echo home > ~/.dotfiles-profile"
-  echo "  echo work > ~/.dotfiles-profile"
+  echo "dotfiles: is this computer home or work? Run dot profile home (or work)"
 fi
 
 # Secrets and one-off settings for this computer only, never committed
 [ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"
+
+# The dot command and the daily reminder to sync
+source "$HOME/.dotfiles/lib/dot.zsh"

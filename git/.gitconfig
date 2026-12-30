@@ -7,3 +7,6 @@
 	hist = log --oneline --graph --decorate --all
 [push]
 	autoSetupRemote = true
+# Settings for one computer only, such as a different email. Fine if it doesn't exist.
+[include]
+	path = ~/.gitconfig.local
