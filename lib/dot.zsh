@@ -18,7 +18,7 @@ dot() {
 
 _dotfiles_dot() {
   if (( CURRENT == 2 )); then
-    compadd sync status doctor apps edit reload install link profile help
+    compadd sync status doctor update apps edit reload install link profile help
   elif [[ $words[2] == profile ]]; then
     compadd home work
   fi

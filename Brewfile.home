@@ -1,4 +1,9 @@
 brew "lilypond"
 brew "age"
+brew "whisper.cpp"
+# Plural Profiles needs this to resize images
+brew "vips"
 
 cask "musescore"
+cask "blender"
+cask "qbittorrent"

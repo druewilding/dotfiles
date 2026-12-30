@@ -291,10 +291,11 @@ step() {
   fi
 }
 
+# finish "command to run again" "what to do when it all worked"
 finish() {
   if [ ${#FAILED[@]} -eq 0 ]; then
     title "✨ All done!"
-    note "Open a new terminal to use your new setup."
+    note "$2"
     return 0
   fi
   title "Nearly there: $(plural ${#FAILED[@]} "step needs" "steps need") another look"
@@ -303,7 +304,7 @@ finish() {
     bad "${failure%%|*}"
     note "${failure#*|}"
   done
-  note "Then run this again. It's safe, and skips what's already done: $DOTFILES/bin/dot install"
+  note "Then run this again. It's safe, and skips what's already done: $1"
   return 1
 }
 
@@ -322,7 +323,20 @@ cmd_install() {
   step "😲 Oh My Zsh plugins" install_oh_my_zsh_plugins "Run: omz update"
   step "🎹 Node" install_node "Run: fnm install --lts"
   step "🐙 GitHub" connect_github "Run: gh auth login --git-protocol ssh --web"
-  finish
+  finish "$DOTFILES/bin/dot install" "Open a new terminal to use your new setup."
+}
+
+update_brew() { load_brew && brew update && brew upgrade; }
+
+update_npm() { load_node && npm update -g; }
+
+cmd_update() {
+  title "💜 Updating everything"
+  note "Some apps may ask for your password."
+  step "🍺 Homebrew apps" update_brew "Look for the app that failed above"
+  step "😲 Oh My Zsh" install_oh_my_zsh_plugins "Run: omz update"
+  step "🎹 Global npm packages" update_npm "Run: npm outdated -g"
+  finish "dot update" "Restart any apps that were updated while open."
 }
 
 cmd_link() {
@@ -565,7 +579,7 @@ cmd_doctor() {
 
 # ---------------------------------------------------------------- apps
 
-# add_app Brewfile brew|cask name: puts it after the last one of its kind
+# add_app Brewfile brew|cask|vscode name: puts it after the last one of its kind
 add_app() {
   local tmp
   tmp=$(mktemp) || return 1
@@ -579,20 +593,22 @@ add_app() {
 }
 
 cmd_apps() {
-  local ignored="$STATE_DIR/ignored-apps" installed listed app kind name count=0
+  local ignored="$STATE_DIR/ignored-apps" installed listed app kind name label count=0
   load_brew || { bad "Homebrew isn't installed. Run: dot install"; return 1; }
   mkdir -p "$STATE_DIR" && touch "$ignored"
-  title "📦 Apps on this computer that aren't in a Brewfile"
+  title "📦 Apps and VS Code extensions on this computer that aren't in a Brewfile"
   installed=$(
     brew leaves --installed-on-request | sed 's/^/brew:/'
     brew list --cask -1 | sed 's/^/cask:/'
+    command -v code >/dev/null && code --list-extensions | tr '[:upper:]' '[:lower:]' | sed 's/^/vscode:/'
   )
-  listed=$(sed -nE 's/^(brew|cask) "([^"]+)".*/\1:\2/p' "$DOTFILES"/Brewfile*)
+  listed=$(sed -nE 's/^(brew|cask|vscode) "([^"]+)".*/\1:\2/p' "$DOTFILES"/Brewfile*)
   for app in $installed; do
     printf '%s\n' "$listed" | grep -qxF "$app" && continue
     grep -qxF "$app" "$ignored" && continue
-    kind=${app%%:*} name=${app#*:}
-    ask "$BOLD$name$RESET: (e)very computer, (h)ome, (w)ork, (n)ever ask again, Enter to skip, (q)uit:" '' || break
+    kind=${app%%:*} name=${app#*:} label=''
+    [ "$kind" = vscode ] && label=" (VS Code extension)"
+    ask "$BOLD$name$RESET$label: (e)very computer, (h)ome, (w)ork, (n)ever ask again, Enter to skip, (q)uit:" '' || break
     case "$REPLY" in
       e*) add_app "$DOTFILES/Brewfile" "$kind" "$name" && count=$((count + 1)) ;;
       h*) add_app "$DOTFILES/Brewfile.home" "$kind" "$name" && count=$((count + 1)) ;;
@@ -626,7 +642,8 @@ ${BOLD}${PINK}dot${RESET} looks after your dotfiles
   ${BOLD}dot sync${RESET}      Commit, pull and push your changes
   ${BOLD}dot status${RESET}    See what's changed
   ${BOLD}dot doctor${RESET}    Find problems and how to fix them
-  ${BOLD}dot apps${RESET}      Add apps you've installed to a Brewfile
+  ${BOLD}dot update${RESET}    Update your apps, Oh My Zsh and npm packages
+  ${BOLD}dot apps${RESET}      Add apps and VS Code extensions you've installed to a Brewfile
   ${BOLD}dot edit${RESET}      Open this repo in VS Code
   ${BOLD}dot reload${RESET}    Use your changed zsh settings in this terminal
   ${BOLD}dot install${RESET}   Set up everything (safe to run again)
@@ -639,7 +656,7 @@ HELP
 command="${1:-help}"
 [ $# -gt 0 ] && shift
 case "$command" in
-  sync | status | doctor | apps | install | link | profile) "cmd_$command" "$@" ;;
+  sync | status | doctor | update | apps | install | link | profile) "cmd_$command" "$@" ;;
   check-secrets) cmd_check_secrets "$@" ;;
   edit) code "$DOTFILES" ;;
   reload)

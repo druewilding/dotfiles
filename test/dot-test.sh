@@ -25,9 +25,10 @@ setup() {
   touch "$LOG"
 
   stub brew 'echo "brew $*" >>"$LOG"; case "$*" in leaves*) printf "listed\nnewtool\n" ;; "list --cask"*) echo newapp ;; esac'
+  stub code 'exit 0'
   stub xcode-select 'exit 0'
   stub defaults 'echo "defaults $*" >>"$LOG"'
-  stub curl 'echo "mkdir -p \"$HOME/.oh-my-zsh/tools\"; echo exit 0 >\"$HOME/.oh-my-zsh/tools/upgrade.sh\"; mkdir -p \"$HOME/.oh-my-zsh/custom/plugins/zsh-completions\"; git init -q \"$HOME/.oh-my-zsh\"; echo cache/ >\"$HOME/.oh-my-zsh/.gitignore\"; git -C \"$HOME/.oh-my-zsh\" add tools; git -C \"$HOME/.oh-my-zsh\" commit -qm omz; echo KEEP=\$KEEP_ZSHRC RUN=\$RUNZSH >>\"$LOG\""'
+  stub curl 'echo "mkdir -p \"$HOME/.oh-my-zsh/tools\"; echo exit 0 >\"$HOME/.oh-my-zsh/tools/upgrade.sh\"; git clone -q \"$HOME/github.git\" \"$HOME/.oh-my-zsh/custom/plugins/zsh-completions\"; git init -q \"$HOME/.oh-my-zsh\"; echo cache/ >\"$HOME/.oh-my-zsh/.gitignore\"; git -C \"$HOME/.oh-my-zsh\" add tools; git -C \"$HOME/.oh-my-zsh\" commit -qm omz; echo KEEP=\$KEEP_ZSHRC RUN=\$RUNZSH >>\"$LOG\""'
   stub fnm 'exit 0'
   stub npm 'exit 0'
   stub node 'echo v24'
@@ -158,6 +159,28 @@ test_apps_adds_to_the_right_brewfile() {
   OUT=$(bin/dot apps 2>&1 </dev/null)
   hasnt newapp
   hasnt newtool
+}
+
+test_apps_includes_vscode_extensions() {
+  echo 'vscode "listed.extension"' >>Brewfile
+  stub code 'printf "Listed.Extension\nNew.Extension\n"'
+  OUT=$(printf 'n\nn\nn\ne\n' | bin/dot apps 2>&1)
+  has "new.extension (VS Code extension)"
+  hasnt "listed.extension"
+  [ "$(tail -1 Brewfile)" = 'vscode "new.extension"' ] || fail "not added: $(tail -3 Brewfile)"
+}
+
+test_update_updates_everything() {
+  dot install </dev/null
+  stub npm 'echo "npm $*" >>"$LOG"'
+  dot update </dev/null || fail "$OUT"
+  has "All done"
+  grep -q "^brew upgrade" "$LOG" && grep -q "^npm update -g" "$LOG" || fail "$(cat "$LOG")"
+  stub brew '[ "$1" != upgrade ]'
+  : >"$LOG"
+  dot update </dev/null && fail "should have failed"
+  has "dot update"
+  grep -q "^npm update -g" "$LOG" || fail "stopped after Homebrew failed"
 }
 
 test_doctor_finds_problems() {

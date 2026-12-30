@@ -7,7 +7,6 @@ brew "scalingo"
 
 cask "1password-cli"
 cask "charles"
-cask "docker-desktop"
 cask "elgato-stream-deck"
 cask "postman"
 cask "slack"

@@ -19,7 +19,8 @@ Any settings files you already had are moved to `~/.dotfiles-backup`.
     dot sync      Commit, pull and push your changes
     dot status    See what's changed
     dot doctor    Find problems and how to fix them
-    dot apps      Add apps you've installed to a Brewfile
+    dot update    Update your apps, Oh My Zsh and npm packages
+    dot apps      Add apps and VS Code extensions you've installed to a Brewfile
     dot edit      Open this repo in VS Code
     dot reload    Use your changed zsh settings in this terminal
     dot install   Set up everything (safe to run again)
@@ -35,7 +36,7 @@ Once a day, a new terminal tells you if there's anything to commit, push or pull
 | | Every computer | Home | Work |
 | --- | --- | --- | --- |
 | Shell | [zsh/](./zsh) | [profiles/home.zsh](./profiles/home.zsh) | [profiles/work.zsh](./profiles/work.zsh) |
-| Apps | [Brewfile](./Brewfile) | [Brewfile.home](./Brewfile.home) | [Brewfile.work](./Brewfile.work) |
+| Apps and VS Code extensions | [Brewfile](./Brewfile) | [Brewfile.home](./Brewfile.home) | [Brewfile.work](./Brewfile.work) |
 
 Two files are for one computer only, and are never committed:
 
