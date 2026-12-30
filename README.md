@@ -25,6 +25,7 @@ Any settings files you already had are moved to `~/.dotfiles-backup`.
     dot reload    Use your changed zsh settings in this terminal
     dot install   Set up everything (safe to run again)
     dot link      Only link settings files and turn on the secrets check
+    dot touch-id  Use your fingerprint instead of your password for sudo
     dot profile   See whether this is a home or work computer, or change it
 
 Once a day, a new terminal tells you if there's anything to commit, push or pull.

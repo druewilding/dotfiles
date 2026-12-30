@@ -26,6 +26,9 @@ setup() {
 
   stub brew 'echo "brew $*" >>"$LOG"; case "$*" in leaves*) printf "listed\nnewtool\n" ;; "list --cask"*) echo newapp ;; esac'
   stub code 'exit 0'
+  export DOT_SUDO_LOCAL="$HOME/sudo_local"
+  stub sudo 'exec "$@"'
+  stub bioutil 'echo "User 501:	1 biometric template(s)"'
   stub xcode-select 'exit 0'
   stub defaults 'echo "defaults $*" >>"$LOG"'
   stub curl 'echo "mkdir -p \"$HOME/.oh-my-zsh/tools\"; echo exit 0 >\"$HOME/.oh-my-zsh/tools/upgrade.sh\"; git clone -q \"$HOME/github.git\" \"$HOME/.oh-my-zsh/custom/plugins/zsh-completions\"; git init -q \"$HOME/.oh-my-zsh\"; echo cache/ >\"$HOME/.oh-my-zsh/.gitignore\"; git -C \"$HOME/.oh-my-zsh\" add tools; git -C \"$HOME/.oh-my-zsh\" commit -qm omz; echo KEEP=\$KEEP_ZSHRC RUN=\$RUNZSH >>\"$LOG\""'
@@ -181,6 +184,21 @@ test_update_updates_everything() {
   dot update </dev/null && fail "should have failed"
   has "dot update"
   grep -q "^npm update -g" "$LOG" || fail "stopped after Homebrew failed"
+}
+
+test_touch_id_keeps_what_was_there() {
+  echo '#auth       sufficient     pam_tid.so' >"$DOT_SUDO_LOCAL"
+  dot touch-id || fail "$OUT"
+  dot touch-id || fail "$OUT"
+  [ "$(cat "$DOT_SUDO_LOCAL")" = '#auth       sufficient     pam_tid.so
+auth       sufficient     pam_tid.so' ] || fail "$(cat "$DOT_SUDO_LOCAL")"
+}
+
+test_touch_id_needs_a_fingerprint() {
+  stub bioutil 'echo "User 501:	0 biometric template(s)"'
+  dot touch-id || fail "$OUT"
+  has "No fingerprint"
+  [ ! -e "$DOT_SUDO_LOCAL" ] || fail "changed sudo"
 }
 
 test_doctor_finds_problems() {

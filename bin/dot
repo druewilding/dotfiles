@@ -6,6 +6,7 @@ DOTFILES="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OMZ="$HOME/.oh-my-zsh"
 PROFILE_FILE="$HOME/.dotfiles-profile"
 STATE_DIR="$HOME/.local/state/dotfiles"
+SUDO_LOCAL="${DOT_SUDO_LOCAL:-/etc/pam.d/sudo_local}" # the tests use their own
 NPM_PACKAGES="commitizen cz-conventional-changelog fixpack"
 VSCODE_USER="$HOME/Library/Application Support/Code/User"
 
@@ -190,6 +191,30 @@ configure_iterm() {
     defaults write com.googlecode.iterm2 LoadPrefsFromCustomFolder -bool true
 }
 
+has_fingerprint() { bioutil -c 2>/dev/null | grep -q '[1-9][0-9]* biometric template'; }
+
+touch_id_on() { grep -qE '^auth[[:space:]]+sufficient[[:space:]]+pam_tid\.so' "$SUDO_LOCAL" 2>/dev/null; }
+
+# sudo reads this file as well as its own, and macOS updates leave it alone
+enable_touch_id() {
+  touch_id_on && return 0
+  if ! has_fingerprint; then
+    note "No fingerprint on this computer, so sudo will keep asking for your password."
+    return 0
+  fi
+  local line='auth       sufficient     pam_tid.so' existing=''
+  [ -f "$SUDO_LOCAL" ] && existing=$(cat "$SUDO_LOCAL")
+  echo "  This needs your password one last time."
+  printf '%s\n' ${existing:+"$existing"} "$line" | sudo tee "$SUDO_LOCAL" >/dev/null || return 1
+  sudo chmod 444 "$SUDO_LOCAL"
+  touch_id_on
+}
+
+cmd_touch_id() {
+  step "👆 Touch ID for sudo" enable_touch_id "Run: dot touch-id"
+  [ ${#FAILED[@]} -eq 0 ]
+}
+
 install_brew() {
   load_brew && return 0
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -316,6 +341,7 @@ cmd_install() {
   step "🔗 Link settings files" link_files "Check the messages above for the file it couldn't link"
   step "🔐 Check commits for secrets" install_hooks "Run: git -C ~/.dotfiles config core.hooksPath hooks"
   step "🖥  iTerm2 settings" configure_iterm "Give your terminal Full Disk Access in System Settings > Privacy & Security"
+  step "👆 Touch ID for sudo" enable_touch_id "Run: dot touch-id"
   step "🍺 Homebrew" install_brew "Install it from https://brew.sh"
   step "📦 Apps for every computer" install_apps "Look for the app that failed above. It may already be installed without Homebrew"
   step "📦 Apps for this computer" install_profile_apps "Look for the app that failed above. It may already be installed without Homebrew"
@@ -519,6 +545,12 @@ cmd_doctor() {
 
   if xcode-select -p >/dev/null 2>&1; then ok "Command line tools"; else problem "No command line tools" "xcode-select --install"; fi
 
+  if touch_id_on; then
+    ok "Touch ID for sudo"
+  elif has_fingerprint; then
+    problem "sudo doesn't use Touch ID" "dot touch-id"
+  fi
+
   if [ ! -d "$OMZ" ]; then
     problem "Oh My Zsh isn't installed" "dot install"
   elif [ -n "$(git -C "$OMZ" status --porcelain -- plugins themes lib tools)" ]; then
@@ -648,6 +680,7 @@ ${BOLD}${PINK}dot${RESET} looks after your dotfiles
   ${BOLD}dot reload${RESET}    Use your changed zsh settings in this terminal
   ${BOLD}dot install${RESET}   Set up everything (safe to run again)
   ${BOLD}dot link${RESET}      Only link settings files and turn on the secrets check
+  ${BOLD}dot touch-id${RESET}  Use your fingerprint instead of your password for sudo
   ${BOLD}dot profile${RESET}   See whether this is a home or work computer, or change it
 
 HELP
@@ -657,6 +690,7 @@ command="${1:-help}"
 [ $# -gt 0 ] && shift
 case "$command" in
   sync | status | doctor | update | apps | install | link | profile) "cmd_$command" "$@" ;;
+  touch-id) cmd_touch_id ;;
   check-secrets) cmd_check_secrets "$@" ;;
   edit) code "$DOTFILES" ;;
   reload)
